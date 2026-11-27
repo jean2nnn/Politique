@@ -19,7 +19,31 @@ let stockage = {
   ecrire(type, id, champs) { donnees[type][id] = Object.assign({}, donnees[type][id], champs); sauverEssai(); },
   effacer(type, id) { delete donnees[type][id]; sauverEssai(); }
 };
-function enregistrer(type, id, champs) { stockage.ecrire(type, id, champs); afficher(); }
+function enregistrer(type, id, champs) { if (observe) return; stockage.ecrire(type, id, champs); afficher(); }
+
+// ---------- mode observateur ----------
+// Quand on regarde les notes de quelqu'un, on affiche SES données, sans aucune modification possible.
+let observe = null;   // { prenom, donnees: { tuiles, sujets } }
+const vue = () => observe ? observe.donnees : donnees;
+
+function changerObservation(nouveau) {
+  enregistrerResume();
+  fermerFenetre();
+  oublierAnnulation();
+  observe = nouveau;
+  sujetOuvert = null;
+  el("recherche").value = "";
+  document.body.classList.toggle("observation", !!nouveau);
+  el("bandeau-observation").hidden = !nouveau;
+  el("texte-observation").textContent = nouveau ? "👀 Notes de " + nouveau.prenom + " (lecture seule)" : "";
+  el("titre-accueil").textContent = nouveau ? "🗳️ Notes de " + nouveau.prenom : "🗳️ Mes notes politiques";
+  el("texte-resume").readOnly = !!nouveau;
+  el("texte-resume").placeholder = nouveau ? "Pas de résumé." : "Ta synthèse sur ce sujet…";
+  history.replaceState(null, "", location.pathname + location.search);
+  route = "";
+  afficher();
+  window.scrollTo(0, 0);
+}
 
 // ---------- petits outils d'affichage ----------
 function creer(balise, classe, texte) {
@@ -164,11 +188,35 @@ function supprimerTuile(id) {
   });
 }
 
+// ---------- recherche dans les titres ----------
+const simplifier = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function afficherRecherche() {
+  const mots = simplifier(el("recherche").value).split(/\s+/).filter(Boolean);
+  const zone = el("resultats");
+  zone.textContent = "";
+  zone.hidden = !mots.length;
+  el("familles").hidden = !!mots.length;
+  if (!mots.length) return;
+  const correspond = x => mots.every(m => simplifier(x.titre).includes(m));
+  const ajouter = (x, detail, chemin) => {
+    const b = bouton((x.emoji || "📌") + " " + x.titre, () => aller(chemin), "resultat");
+    b.appendChild(creer("small", "", detail));
+    zone.appendChild(b);
+  };
+  const { tuiles, sujets } = vue();
+  for (const [id, t] of Object.entries(tuiles).sort(parOrdre))
+    if (correspond(t)) ajouter(t, "Tuile — " + (t.famille || "Sans famille"), "#/t/" + id);
+  for (const [id, s] of Object.entries(sujets).sort(parOrdre))
+    if (tuiles[s.tuile] && correspond(s)) ajouter(s, "Sous-tuile de « " + tuiles[s.tuile].titre + " »", "#/s/" + id + "/resume");
+  if (!zone.childElementCount) zone.appendChild(creer("p", "info", "Aucun titre trouvé."));
+}
+
 function afficherAccueil() {
   const zone = el("familles");
   zone.textContent = "";
   const groupes = new Map();
-  for (const [id, t] of Object.entries(donnees.tuiles).sort(parOrdre)) {
+  for (const [id, t] of Object.entries(vue().tuiles).sort(parOrdre)) {
     const f = t.famille || "Sans famille";
     if (!groupes.has(f)) groupes.set(f, []);
     groupes.get(f).push([id, t]);
@@ -179,12 +227,14 @@ function afficherAccueil() {
     const g = creer("div", "grille");
     for (const [id, t] of groupes.get(nom)) {
       const b = tuileBouton(t.emoji, t.titre);
-      appuiLong(b, () => aller("#/t/" + id), () => menuTuile(t.titre, () => editerTuile(id), () => supprimerTuile(id)));
+      if (observe) b.onclick = () => aller("#/t/" + id);
+      else appuiLong(b, () => aller("#/t/" + id), () => menuTuile(t.titre, () => editerTuile(id), () => supprimerTuile(id)));
       g.appendChild(b);
     }
     zone.appendChild(g);
   }
-  if (!noms.length) zone.appendChild(creer("p", "info", "Aucune tuile pour l'instant : crée ton premier thème."));
+  if (!noms.length) zone.appendChild(creer("p", "info", observe ? "Aucune tuile pour l'instant." : "Aucune tuile pour l'instant : crée ton premier thème."));
+  if (!observe) {
   const plus = creer("div", "grille");
   plus.style.marginTop = "20px";
   const b = tuileBouton("➕", "Ajouter une tuile");
@@ -192,6 +242,8 @@ function afficherAccueil() {
   b.onclick = () => editerTuile(null);
   plus.appendChild(b);
   zone.appendChild(plus);
+  }
+  afficherRecherche();
 }
 
 // ---------- sous-tuiles (sujets) ----------
@@ -217,19 +269,20 @@ function supprimerSujet(id) {
 }
 
 function afficherTuile(id) {
-  const t = donnees.tuiles[id];
+  const t = vue().tuiles[id];
   el("titre-tuile").textContent = (t.emoji || "📌") + " " + t.titre;
   const g = el("sous-tuiles");
   g.textContent = "";
-  for (const [sid, s] of Object.entries(donnees.sujets).filter(([, s]) => s.tuile === id).sort(parOrdre)) {
+  for (const [sid, s] of Object.entries(vue().sujets).filter(([, s]) => s.tuile === id).sort(parOrdre)) {
     const b = tuileBouton(s.emoji, s.titre);
-    appuiLong(b, () => aller("#/s/" + sid + "/resume"), () => menuTuile(s.titre, () => editerSujet(sid, id), () => supprimerSujet(sid)));
+    if (observe) b.onclick = () => aller("#/s/" + sid + "/resume");
+    else appuiLong(b, () => aller("#/s/" + sid + "/resume"), () => menuTuile(s.titre, () => editerSujet(sid, id), () => supprimerSujet(sid)));
     g.appendChild(b);
   }
   const plus = tuileBouton("➕", "Ajouter une sous-tuile");
   plus.classList.add("ajout");
   plus.onclick = () => editerSujet(null, id);
-  g.appendChild(plus);
+  if (!observe) g.appendChild(plus);
 }
 
 // ---------- les trois volets ----------
@@ -242,12 +295,19 @@ function enregistrerResume() {
   if (!brouillon) return;
   const { id, texte } = brouillon;
   brouillon = null;
-  if (!donnees.sujets[id]) return;
+  if (!donnees.sujets[id]) return;   // le brouillon concerne toujours mes propres notes
   stockage.ecrire("sujets", id, { resume: texte });
   el("etat-resume").textContent = "Enregistré ✔";
 }
 
 // questions et sources fonctionnent de la même façon : une liste d'éléments dans le sujet
+const REMARQUE = {
+  nom: "remarque",
+  champs: x => [{ cle: "q", libelle: "Remarque", valeur: x.q, long: true }],
+  obligatoire: v => v.q
+};
+const modele = (type, element) => element && element.genre === "remarque" ? REMARQUE : LISTES[type];
+
 const LISTES = {
   questions: {
     nom: "question",
@@ -274,9 +334,11 @@ function modifierListe(sid, type, transformer) {
   enregistrer("sujets", sid, { [type]: transformer((s[type] || []).slice()) });
 }
 
-function editerElement(sid, type, element) {
-  const L = LISTES[type];
+function editerElement(sid, type, element, genre) {
+  if (element) genre = element.genre;
+  const L = modele(type, { genre });
   formulaire((element ? "Modifier la " : "Nouvelle ") + L.nom, L.champs(element || {}), v => {
+    if (genre) v.genre = genre;
     if (!L.obligatoire(v)) { alert("Il manque le texte."); return false; }
     modifierListe(sid, type, liste => {
       if (!element) return [...liste, Object.assign({ id: nouvelId() }, v)];
@@ -295,9 +357,11 @@ function adresseWeb(lien) {
 function afficherListe(sid, type) {
   const zone = el("liste-" + type);
   zone.textContent = "";
-  const liste = donnees.sujets[sid][type] || [];
+  const liste = vue().sujets[sid][type] || [];
   for (const x of liste) {
-    const c = creer("div", "carte");
+    const remarque = x.genre === "remarque";
+    const c = creer("div", remarque ? "carte remarque" : "carte");
+    if (remarque) c.appendChild(creer("div", "genre", "💬 Remarque"));
     c.appendChild(creer("div", "titre", type === "questions" ? x.q : (x.titre || x.lien)));
     if (type === "sources" && x.lien) {
       const url = adresseWeb(x.lien);
@@ -309,7 +373,7 @@ function afficherListe(sid, type) {
     if (texte) c.appendChild(creer("div", "texte", texte));
     const z = creer("div", "actions");
     z.appendChild(bouton("Modifier", () => editerElement(sid, type, x)));
-    z.appendChild(bouton("Supprimer", () => confirmer("Supprimer cette " + LISTES[type].nom + " ?", "Supprimer",
+    z.appendChild(bouton("Supprimer", () => confirmer("Supprimer cette " + modele(type, x).nom + " ?", "Supprimer",
       () => modifierListe(sid, type, l => l.filter(y => y.id !== x.id))), "secondaire"));
     c.appendChild(z);
     zone.appendChild(c);
@@ -318,7 +382,7 @@ function afficherListe(sid, type) {
 }
 
 function afficherSujet(id, onglet) {
-  const s = donnees.sujets[id];
+  const s = vue().sujets[id];
   el("titre-sujet").textContent = (s.emoji || "📌") + " " + s.titre;
   const zone = el("texte-resume");
   if (sujetOuvert !== id) { sujetOuvert = id; zone.value = s.resume || ""; el("etat-resume").textContent = ""; }
@@ -336,8 +400,8 @@ function aller(h) { location.hash = h; }
 function afficher() {
   const [, type, id, onglet] = route.split("/");
   let page = "accueil";
-  if (type === "t" && donnees.tuiles[id]) page = "tuile";
-  if (type === "s" && donnees.sujets[id]) page = "sujet";
+  if (type === "t" && vue().tuiles[id]) page = "tuile";
+  if (type === "s" && vue().sujets[id]) page = "sujet";
   for (const p of ["accueil", "tuile", "sujet"]) el("page-" + p).hidden = p !== page;
   if (page !== "sujet") sujetOuvert = null;
   if (page === "accueil") afficherAccueil();
@@ -382,12 +446,13 @@ function importer(fichier) {
 
 // ---------- branchements ----------
 el("retour-accueil").onclick = () => aller("");
-el("retour-tuile").onclick = () => { const s = donnees.sujets[sujetOuvert]; aller(s ? "#/t/" + s.tuile : ""); };
+el("retour-tuile").onclick = () => { const s = vue().sujets[sujetOuvert]; aller(s ? "#/t/" + s.tuile : ""); };
 for (const b of document.querySelectorAll(".onglets button")) {
   // changer d'onglet ne s'ajoute pas à l'historique
   b.onclick = () => { location.replace("#/s/" + sujetOuvert + "/" + b.dataset.onglet); };
 }
 el("texte-resume").addEventListener("input", e => {
+  if (observe) return;
   brouillon = { id: sujetOuvert, texte: e.target.value };
   el("etat-resume").textContent = "…";
   clearTimeout(minuteurResume);
@@ -397,6 +462,11 @@ el("texte-resume").addEventListener("blur", enregistrerResume);
 window.addEventListener("pagehide", enregistrerResume);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") enregistrerResume(); });
 el("ajout-question").onclick = () => editerElement(sujetOuvert, "questions", null);
+el("ajout-remarque").onclick = () => editerElement(sujetOuvert, "questions", null, "remarque");
+el("recherche").addEventListener("input", afficherRecherche);
+el("btn-quitter-observation").onclick = () => changerObservation(null);
+// remplacé par synchro.js en ligne
+el("btn-autres").onclick = () => alert("Disponible une fois l'appli en ligne et connectée.");
 el("ajout-source").onclick = () => editerElement(sujetOuvert, "sources", null);
 el("btn-annuler").onclick = () => { if (dernierSupprime) dernierSupprime(); oublierAnnulation(); afficher(); };
 el("btn-fermer-annulation").onclick = oublierAnnulation;

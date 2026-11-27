@@ -48,6 +48,18 @@
     .fenetre .boutons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     .emojis { display: flex; flex-wrap: wrap; gap: 4px; }
     .emojis button { background: var(--bleu-clair); padding: 6px 8px; border-radius: 10px; font-size: 1.3em; }
+    .coin { text-align: right; }
+    .coin button { font-size: 0.85em; padding: 6px 12px; background: var(--bleu-clair); color: var(--bleu); }
+    .coin + h1 { margin-top: 6px; }
+    #bandeau-observation { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0; padding: 8px 12px; background: #ffe082; border-radius: 14px; }
+    #bandeau-observation button { font-size: 0.85em; padding: 6px 12px; }
+    body.observation .aide, body.observation #barre-outils, body.observation #btn-autres, body.observation .ajouts, body.observation #ajout-source, body.observation .carte .actions, body.observation #etat-resume { display: none !important; }
+    body.observation #texte-resume { background: #eee; }
+    .carte.remarque { background: #fff3cd; border-left: 6px solid #f9a825; }
+    .carte .genre { font-size: 0.8em; color: #8d6e00; }
+    .resultat { display: block; width: 100%; text-align: left; margin: 8px 0; background: white; color: #222; border: 2px solid var(--bleu-moyen); border-radius: 14px; }
+    .resultat small { display: block; color: #666; }
+    .liste-membres button { display: block; width: 100%; margin: 6px 0; }
     #annulation { position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 480px; margin: 0 auto; padding: 8px 14px; background: #323232; color: white; border-radius: 24px; }
     #annulation button { padding: 6px 12px; }
     #ecran { position: fixed; inset: 0; z-index: 200; display: flex; justify-content: center; overflow: auto; padding: 16px; background: #f6f5fb; }
@@ -62,23 +74,31 @@
 
   <p id="statut" class="info"></p>
 
+  <div id="bandeau-observation" hidden>
+    <span id="texte-observation"></span>
+    <button id="btn-quitter-observation">Revenir à mes notes</button>
+  </div>
+
   <main id="page-accueil">
-    <h1>🗳️ Mes notes politiques</h1>
-    <div class="barre">
+    <div class="coin"><button id="btn-autres">👀 Les autres</button></div>
+    <h1 id="titre-accueil">🗳️ Mes notes politiques</h1>
+    <div class="barre" id="barre-outils">
       <button id="btn-demandes" hidden>🔔 Demandes d'accès</button>
       <button id="btn-exporter" class="secondaire">Exporter</button>
       <button id="btn-importer" class="secondaire">Importer</button>
       <button id="btn-deconnexion" class="secondaire" hidden>Se déconnecter</button>
       <input type="file" id="fichier" accept=".json" hidden>
     </div>
-    <p class="info">Appui long sur une tuile pour la modifier ou la supprimer.</p>
+    <input id="recherche" type="search" placeholder="🔍 Chercher un titre (tuile ou sous-tuile)" autocomplete="off">
+    <p class="info aide">Appui long sur une tuile pour la modifier ou la supprimer.</p>
+    <div id="resultats" hidden></div>
     <div id="familles"></div>
   </main>
 
   <main id="page-tuile" hidden>
     <button id="retour-accueil" class="secondaire">← Accueil</button>
     <h1 id="titre-tuile"></h1>
-    <p class="info">Appui long sur une sous-tuile pour la modifier ou la supprimer.</p>
+    <p class="info aide">Appui long sur une sous-tuile pour la modifier ou la supprimer.</p>
     <div id="sous-tuiles" class="grille"></div>
   </main>
 
@@ -87,7 +107,7 @@
     <h1 id="titre-sujet"></h1>
     <div class="onglets">
       <button data-onglet="resume">📝 Résumé</button>
-      <button data-onglet="questions">❓ Questions</button>
+      <button data-onglet="questions">❓ Questions et remarques</button>
       <button data-onglet="sources">📚 Sources et articles</button>
     </div>
     <section id="volet-resume">
@@ -95,7 +115,10 @@
       <p id="etat-resume" class="info"></p>
     </section>
     <section id="volet-questions">
-      <button id="ajout-question">+ Ajouter une question</button>
+      <div class="ajouts">
+        <button id="ajout-question">+ Question</button>
+        <button id="ajout-remarque">+ Remarque</button>
+      </div>
       <div id="liste-questions"></div>
     </section>
     <section id="volet-sources">
@@ -115,6 +138,8 @@
       <div id="bloc-connexion">
         <input id="email" type="email" placeholder="Adresse e-mail" autocomplete="email">
         <input id="mdp" type="password" placeholder="Mot de passe (6 caractères minimum)" autocomplete="current-password">
+        <input id="prenom" placeholder="Prénom affiché (pour créer un compte)" maxlength="40" autocomplete="given-name">
+        <p class="info">Les membres validés peuvent lire tes notes, sans pouvoir les modifier.</p>
         <button id="connecter">Se connecter</button>
         <button id="creer" class="secondaire">Créer un compte</button>
         <button id="oublie" class="lien">Mot de passe oublié</button>

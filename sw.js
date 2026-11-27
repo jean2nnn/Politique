@@ -1,6 +1,6 @@
 // Service worker : permet d'ouvrir l'appli hors ligne.
 const PREFIXE = "politique-";
-const CACHE = PREFIXE + "v1";
+const CACHE = PREFIXE + "v2";
 const FICHIERS = ["./", "index.html", "config.js", "app.js", "synchro.js", "manifest.json", "icone-192.png", "icone-512.png"];
 
 self.addEventListener("install", e => {

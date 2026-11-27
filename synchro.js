@@ -6,7 +6,7 @@
   if (!window.FIREBASE_CONFIG) return;   // mode essai
 
   const BASE_SDK = "https://www.gstatic.com/firebasejs/10.14.1/";
-  const S = { Au: null, F: null, auth: null, db: null, user: null, ecoutes: [], admin: false, demandes: [], acces: [] };
+  const S = { Au: null, F: null, auth: null, db: null, user: null, ecoutes: [], admin: false, demandes: [], acces: [], membres: [], observation: [], profil: false };
 
   const emailMin = () => S.user.email.toLowerCase();
   const statut = t => { el("statut").textContent = t; };
@@ -28,6 +28,9 @@
   }
 
   function arreter() {
+    quitterObservation();
+    S.membres = [];
+    S.profil = false;
     for (const u of S.ecoutes) u();
     S.ecoutes = [];
     S.admin = false;
@@ -59,6 +62,7 @@
         snap.forEach(x => { d[x.id] = x.data(); });
         donnees[type] = d;
         afficher();
+        if (!snap.metadata.fromCache) publierProfil();
         statut(snap.metadata.fromCache ? "📴 Hors ligne ou connexion en cours…" :
           snap.metadata.hasPendingWrites ? "⏳ Envoi en cours…" : "✅ Synchronisé (" + S.user.email + ")");
       }, err => {
@@ -68,6 +72,71 @@
       }));
     }
     ecouterDemandes();
+    ecouterMembres();
+  }
+
+  // ---------- prénom visible par les autres ----------
+  async function publierProfil() {
+    if (S.profil) return;
+    S.profil = true;
+    const uid = S.user.uid;
+    const email = emailMin();
+    const publier = async prenom => {
+      // « uids » (visible du seul propriétaire) permet de masquer les notes si l'accès est retiré
+      await S.F.setDoc(S.F.doc(S.db, "uids", email), { uid: uid });
+      await S.F.setDoc(S.F.doc(S.db, "membres", uid), { prenom: prenom.slice(0, 40) });
+    };
+    try {
+      if ((await S.F.getDoc(S.F.doc(S.db, "membres", uid))).exists()) return;
+      if (S.user.displayName) { await publier(S.user.displayName); return; }
+      formulaire("Sous quel prénom veux-tu apparaître ? (les membres pourront lire tes notes)",
+        [{ cle: "prenom", libelle: "Prénom affiché" }], v => {
+          if (!v.prenom) { alert("Il faut un prénom."); return false; }
+          publier(v.prenom).catch(erreurEcriture);
+        });
+    } catch (e) { console.warn(e); S.profil = false; }
+  }
+
+  // ---------- observer les autres (lecture seule) ----------
+  function ecouterMembres() {
+    S.ecoutes.push(S.F.onSnapshot(S.F.collection(S.db, "membres"), snap => {
+      S.membres = snap.docs.map(d => Object.assign({}, d.data(), { uid: d.id }));
+    }, e => console.warn(e)));
+  }
+
+  function quitterObservation() {
+    for (const u of S.observation) u();
+    S.observation = [];
+    if (observe) changerObservation(null);
+  }
+
+  function observer(membre) {
+    quitterObservation();
+    const cible = { prenom: membre.prenom, donnees: { tuiles: {}, sujets: {} } };
+    changerObservation(cible);
+    for (const type of ["tuiles", "sujets"]) {
+      S.observation.push(S.F.onSnapshot(S.F.collection(S.db, "users", membre.uid, type), snap => {
+        const d = {};
+        snap.forEach(x => { d[x.id] = x.data(); });
+        cible.donnees[type] = d;
+        if (observe === cible) afficher();
+      }, err => {
+        console.warn(err);
+        quitterObservation();
+        alert("Les notes de " + membre.prenom + " ne sont pas accessibles.");
+      }));
+    }
+  }
+
+  function ouvrirMembres() {
+    if (!S.user) return;
+    const f = ouvrirFenetre("Observer les notes de…");
+    const z = creer("div", "liste-membres");
+    const autres = S.membres.filter(m => m.uid !== S.user.uid).sort((a, b) => a.prenom.localeCompare(b.prenom, "fr"));
+    for (const m of autres) z.appendChild(bouton("👤 " + m.prenom, () => observer(m)));
+    if (!autres.length) z.appendChild(creer("p", "info", "Aucun autre membre pour l'instant."));
+    z.appendChild(bouton("Fermer", fermerFenetre, "secondaire"));
+    f.appendChild(z);
   }
 
   // ---------- demande d'accès ----------
@@ -151,7 +220,15 @@
     f.appendChild(creer("h2", "", "Accès accordés"));
     if (!S.acces.length) f.appendChild(creer("p", "info", "Personne d'autre pour l'instant."));
     for (const a of S.acces) {
-      ligne(a, [bouton("Retirer", () => { if (confirm("Retirer l'accès de " + a.id + " ?")) faire(() => S.F.deleteDoc(S.F.doc(S.db, "acces", a.id))); }, "danger")]);
+      ligne(a, [bouton("Retirer", () => {
+        if (!confirm("Retirer l'accès de " + a.id + " ?")) return;
+        faire(async () => {
+          // on masque d'abord ses notes aux autres, puis on retire l'accès
+          const u = await S.F.getDoc(S.F.doc(S.db, "uids", a.id));
+          if (u.exists()) await S.F.deleteDoc(S.F.doc(S.db, "membres", u.data().uid));
+          await S.F.deleteDoc(S.F.doc(S.db, "acces", a.id));
+        });
+      }, "danger")]);
     }
     const z = creer("div", "boutons");
     z.appendChild(bouton("Fermer", fermerFenetre, "secondaire"));
@@ -196,6 +273,7 @@
     ]);
     if (!envoye) { alert("Des modifications ne sont pas encore envoyées : reconnecte-toi à Internet avant de te déconnecter."); return; }
     arreterAttente();
+    quitterObservation();
     for (const u of S.ecoutes) u();
     S.ecoutes = [];
     await S.Au.signOut(S.auth);
@@ -226,8 +304,11 @@
 
   el("connecter").onclick = () => { if (S.auth) essayer(() => S.Au.signInWithEmailAndPassword(S.auth, ...saisie())); };
   el("creer").onclick = () => {
+    const prenom = el("prenom").value.trim();
+    if (!prenom) { message("Indique le prénom sous lequel tu veux apparaître."); return; }
     if (S.auth) essayer(async () => {
       const c = await S.Au.createUserWithEmailAndPassword(S.auth, ...saisie());
+      await S.Au.updateProfile(c.user, { displayName: prenom });
       await S.Au.sendEmailVerification(c.user);
     });
   };
@@ -245,6 +326,7 @@
   for (const b of document.querySelectorAll(".autre-compte")) b.onclick = () => S.Au.signOut(S.auth);
   el("btn-demandes").onclick = ouvrirDemandes;
   el("btn-deconnexion").onclick = deconnecter;
+  el("btn-autres").onclick = ouvrirMembres;
 
   init();
 })();
