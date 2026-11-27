@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes notes politiques</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <meta name="theme-color" content="#283593">
+  <style>
+    :root { --bleu: #283593; --bleu-clair: #e8eaf6; --bleu-moyen: #9fa8da; --rouge: #c62828; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    body { font-family: Georgia, "Times New Roman", serif; margin: 0 auto; max-width: 800px; padding: 0 14px 90px; color: #222; background: #f6f5fb; min-height: 100vh; }
+    h1 { color: var(--bleu); text-align: center; margin: 22px 0 6px; font-size: 1.7em; overflow-wrap: anywhere; }
+    h2 { color: var(--bleu); font-size: 1.15em; border-bottom: 2px solid var(--bleu-moyen); padding-bottom: 4px; margin: 22px 0 10px; }
+    button, input, textarea { font-family: inherit; font-size: 1em; }
+    button { padding: 9px 16px; border: none; border-radius: 20px; background: var(--bleu); color: white; cursor: pointer; }
+    button.secondaire { background: #757575; }
+    button.danger { background: var(--rouge); }
+    button.lien { background: none; color: #37474f; text-decoration: underline; }
+    input, textarea { width: 100%; padding: 11px 12px; margin: 6px 0; border: 1px solid #c5c8dc; border-radius: 12px; background: white; }
+    .info { text-align: center; color: #555; font-size: 0.92em; margin: 8px 0; }
+    #statut { cursor: pointer; }
+    .barre { text-align: center; }
+    .barre button { margin: 3px; font-size: 0.85em; padding: 6px 12px; }
+    .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 12px; }
+    .tuile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 120px; padding: 10px; background: white; color: #222; border: 2px solid var(--bleu-moyen); border-radius: 20px; box-shadow: 0 3px 8px rgba(0,0,0,0.1); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow-wrap: anywhere; }
+    .tuile:active { transform: scale(0.96); }
+    .tuile .emoji { font-size: 2.4em; line-height: 1; }
+    .tuile.ajout { border-style: dashed; background: var(--bleu-clair); color: var(--bleu); }
+    #retour { margin-top: 14px; }
+    .onglets { display: flex; gap: 6px; margin: 12px 0; }
+    .onglets button { flex: 1; background: var(--bleu-clair); color: var(--bleu); padding: 10px 4px; border-radius: 12px; }
+    .onglets button.actif { background: var(--bleu); color: white; }
+    #texte-resume { min-height: 55vh; line-height: 1.45; resize: vertical; }
+    .carte { background: white; border-radius: 14px; padding: 10px 14px; margin: 10px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.08); overflow-wrap: anywhere; }
+    .carte .titre { font-weight: bold; }
+    .carte .texte { white-space: pre-wrap; margin: 6px 0; }
+    .carte a { color: var(--bleu); }
+    .carte .actions { text-align: right; }
+    .carte .actions button { font-size: 0.8em; padding: 5px 11px; margin-left: 6px; }
+    .voile { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,20,50,0.45); overflow: auto; }
+    .fenetre { width: 100%; max-width: 440px; max-height: 100%; overflow: auto; background: white; border-radius: 20px; padding: 16px 18px; }
+    .fenetre h3 { margin: 0 0 8px; color: var(--bleu); }
+    .fenetre label { display: block; font-size: 0.9em; color: #555; margin-top: 8px; }
+    .fenetre textarea { min-height: 110px; }
+    .fenetre .boutons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .emojis { display: flex; flex-wrap: wrap; gap: 4px; }
+    .emojis button { background: var(--bleu-clair); padding: 6px 8px; border-radius: 10px; font-size: 1.3em; }
+    #annulation { position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 480px; margin: 0 auto; padding: 8px 14px; background: #323232; color: white; border-radius: 24px; }
+    #annulation button { padding: 6px 12px; }
+    #ecran { position: fixed; inset: 0; z-index: 200; display: flex; justify-content: center; overflow: auto; padding: 16px; background: #f6f5fb; }
+    #ecran .fenetre { margin: auto 0; height: fit-content; max-height: none; box-shadow: 0 4px 14px rgba(0,0,0,0.15); }
+    #ecran button { display: block; width: 100%; margin: 8px 0; }
+    #message { min-height: 1.2em; font-size: 0.92em; }
+    .ligne-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #ddd; overflow-wrap: anywhere; }
+    .ligne-admin > div { flex: 1 1 160px; min-width: 0; }
+  </style>
+</head>
+<body>
+
+  <p id="statut" class="info"></p>
+
+  <main id="page-accueil">
+    <h1>🗳️ Mes notes politiques</h1>
+    <div class="barre">
+      <button id="btn-demandes" hidden>🔔 Demandes d'accès</button>
+      <button id="btn-exporter" class="secondaire">Exporter</button>
+      <button id="btn-importer" class="secondaire">Importer</button>
+      <button id="btn-deconnexion" class="secondaire" hidden>Se déconnecter</button>
+      <input type="file" id="fichier" accept=".json" hidden>
+    </div>
+    <p class="info">Appui long sur une tuile pour la modifier ou la supprimer.</p>
+    <div id="familles"></div>
+  </main>
+
+  <main id="page-tuile" hidden>
+    <button id="retour-accueil" class="secondaire">← Accueil</button>
+    <h1 id="titre-tuile"></h1>
+    <p class="info">Appui long sur une sous-tuile pour la modifier ou la supprimer.</p>
+    <div id="sous-tuiles" class="grille"></div>
+  </main>
+
+  <main id="page-sujet" hidden>
+    <button id="retour-tuile" class="secondaire">← Retour</button>
+    <h1 id="titre-sujet"></h1>
+    <div class="onglets">
+      <button data-onglet="resume">📝 Résumé</button>
+      <button data-onglet="questions">❓ Questions</button>
+      <button data-onglet="sources">📚 Sources et articles</button>
+    </div>
+    <section id="volet-resume">
+      <textarea id="texte-resume" placeholder="Ta synthèse sur ce sujet…"></textarea>
+      <p id="etat-resume" class="info"></p>
+    </section>
+    <section id="volet-questions">
+      <button id="ajout-question">+ Ajouter une question</button>
+      <div id="liste-questions"></div>
+    </section>
+    <section id="volet-sources">
+      <button id="ajout-source">+ Ajouter une source</button>
+      <div id="liste-sources"></div>
+    </section>
+  </main>
+
+  <div id="annulation" hidden>
+    <span id="annulation-texte"></span>
+    <span><button id="btn-annuler">Annuler</button> <button id="btn-fermer-annulation" class="secondaire">✕</button></span>
+  </div>
+
+  <div id="ecran" hidden>
+    <div class="fenetre">
+      <h3>🗳️ Mes notes politiques</h3>
+      <div id="bloc-connexion">
+        <input id="email" type="email" placeholder="Adresse e-mail" autocomplete="email">
+        <input id="mdp" type="password" placeholder="Mot de passe (6 caractères minimum)" autocomplete="current-password">
+        <button id="connecter">Se connecter</button>
+        <button id="creer" class="secondaire">Créer un compte</button>
+        <button id="oublie" class="lien">Mot de passe oublié</button>
+      </div>
+      <div id="bloc-verif">
+        <p>Un e-mail de vérification a été envoyé à <b class="mon-email"></b>. Ouvre le lien (regarde aussi les indésirables), puis reviens ici.</p>
+        <button id="verifie">J'ai vérifié mon adresse</button>
+        <button id="renvoyer" class="secondaire">Renvoyer l'e-mail</button>
+        <button class="lien autre-compte">Utiliser une autre adresse</button>
+      </div>
+      <div id="bloc-acces">
+        <p>Ton compte <b class="mon-email"></b> doit être validé avant d'utiliser l'appli.</p>
+        <input id="nom-demande" placeholder="Prénom et nom">
+        <button id="demander">Demander l'accès</button>
+        <button class="lien autre-compte">Utiliser une autre adresse</button>
+      </div>
+      <p id="message"></p>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="synchro.js"></script>
+</body>
+</html>

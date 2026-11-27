@@ -1,0 +1,18 @@
+// ===== Réglages à personnaliser =====
+// Tant que FIREBASE_CONFIG vaut null, l'appli tourne en « mode essai » (sans compte).
+// Pour la mettre en ligne : remplace null par le bloc donné par Firebase, par exemple :
+// window.FIREBASE_CONFIG = {
+//   apiKey: "...",
+//   authDomain: "...",
+//   projectId: "...",
+//   storageBucket: "...",
+//   messagingSenderId: "...",
+//   appId: "..."
+// };
+window.FIREBASE_CONFIG = null;
+
+// E-mail à chaque demande d'accès (Web3Forms) : colle la clé utilisée dans l'appli généalogie
+// (dans son fichier synchro.js, ligne WEB3FORMS_CLE). Vide = pas d'e-mail.
+window.WEB3FORMS_CLE = "";
+
+window.ADRESSE_APPLI = "https://jean2nnn.github.io/Politique/";
