@@ -6,6 +6,8 @@
   <title>Mes notes politiques</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Politique">
   <meta name="theme-color" content="#283593">
   <style>
     :root { --bleu: #283593; --bleu-clair: #e8eaf6; --bleu-moyen: #9fa8da; --rouge: #c62828; }
@@ -60,6 +62,20 @@
     .resultat { display: block; width: 100%; text-align: left; margin: 8px 0; background: white; color: #222; border: 2px solid var(--bleu-moyen); border-radius: 14px; }
     .resultat small { display: block; color: #666; }
     .liste-membres button { display: block; width: 100%; margin: 6px 0; }
+    #familles { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 8px; }
+    .bulle { flex: 1 1 auto; max-width: 100%; padding: 5px 7px 7px; border: 2px solid; border-radius: 18px; }
+    .bulle h2 { margin: 0 2px 5px; padding: 0; border: none; font-size: 0.9em; text-align: center; color: #222; }
+    .bulle .tuiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .bulle .tuile { width: 74px; min-height: 66px; padding: 5px 3px; gap: 3px; border-radius: 14px; font-size: 0.75em; line-height: 1.15; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .bulle .tuile .emoji { font-size: 2.1em; }
+    .ajout-tuile { flex: 1 0 100%; text-align: center; }
+    #page-accueil h1 { font-size: 1.35em; margin-bottom: 4px; }
+    #page-accueil .coin + h1 { margin-top: 2px; }
+    #page-accueil .info { margin: 4px 0; font-size: 0.8em; }
+    #recherche { margin: 4px 0; }
+    .poignee { float: right; margin: -4px -6px 4px 8px; padding: 4px 10px; font-size: 1.4em; color: #777; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .carte.glisse { opacity: 0.85; outline: 3px dashed var(--bleu); box-shadow: 0 6px 16px rgba(0,0,0,0.25); }
+    body.observation .poignee { display: none; }
     #annulation { position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 480px; margin: 0 auto; padding: 8px 14px; background: #323232; color: white; border-radius: 24px; }
     #annulation button { padding: 6px 12px; }
     #ecran { position: fixed; inset: 0; z-index: 200; display: flex; justify-content: center; overflow: auto; padding: 16px; background: #f6f5fb; }
@@ -119,6 +135,7 @@
         <button id="ajout-question">+ Question</button>
         <button id="ajout-remarque">+ Remarque</button>
       </div>
+      <p class="info aide">Pour réordonner, fais glisser avec la poignée ≡</p>
       <div id="liste-questions"></div>
     </section>
     <section id="volet-sources">
@@ -145,7 +162,8 @@
         <button id="oublie" class="lien">Mot de passe oublié</button>
       </div>
       <div id="bloc-verif">
-        <p>Un e-mail de vérification a été envoyé à <b class="mon-email"></b>. Ouvre le lien (regarde aussi les indésirables), puis reviens ici.</p>
+        <p>Un e-mail de vérification a été envoyé à <b class="mon-email"></b>. Ouvre le lien puis reviens ici.</p>
+        <p><b>Rien reçu ?</b> Regarde dans les <b>indésirables / spam</b> : l'expéditeur finit par <i>firebaseapp.com</i>. L'arrivée peut prendre quelques minutes. Vérifie aussi que l'adresse ci-dessus est bien écrite.</p>
         <button id="verifie">J'ai vérifié mon adresse</button>
         <button id="renvoyer" class="secondaire">Renvoyer l'e-mail</button>
         <button class="lien autre-compte">Utiliser une autre adresse</button>

@@ -212,6 +212,8 @@ function afficherRecherche() {
   if (!zone.childElementCount) zone.appendChild(creer("p", "info", "Aucun titre trouvé."));
 }
 
+const TEINTES = [215, 130, 35, 340, 270, 180, 55, 10];
+
 function afficherAccueil() {
   const zone = el("familles");
   zone.textContent = "";
@@ -222,26 +224,27 @@ function afficherAccueil() {
     groupes.get(f).push([id, t]);
   }
   const noms = [...groupes.keys()].sort((a, b) => (a === "Sans famille") - (b === "Sans famille") || a.localeCompare(b, "fr"));
-  for (const nom of noms) {
-    zone.appendChild(creer("h2", "", nom));
-    const g = creer("div", "grille");
+  noms.forEach((nom, i) => {
+    const bulle = creer("section", "bulle");
+    const teinte = TEINTES[i % TEINTES.length];
+    bulle.style.background = "hsl(" + teinte + " 75% 93%)";
+    bulle.style.borderColor = "hsl(" + teinte + " 55% 70%)";
+    bulle.appendChild(creer("h2", "", nom));
+    const g = creer("div", "tuiles");
     for (const [id, t] of groupes.get(nom)) {
       const b = tuileBouton(t.emoji, t.titre);
       if (observe) b.onclick = () => aller("#/t/" + id);
       else appuiLong(b, () => aller("#/t/" + id), () => menuTuile(t.titre, () => editerTuile(id), () => supprimerTuile(id)));
       g.appendChild(b);
     }
-    zone.appendChild(g);
-  }
+    bulle.appendChild(g);
+    zone.appendChild(bulle);
+  });
   if (!noms.length) zone.appendChild(creer("p", "info", observe ? "Aucune tuile pour l'instant." : "Aucune tuile pour l'instant : crée ton premier thème."));
   if (!observe) {
-  const plus = creer("div", "grille");
-  plus.style.marginTop = "20px";
-  const b = tuileBouton("➕", "Ajouter une tuile");
-  b.classList.add("ajout");
-  b.onclick = () => editerTuile(null);
-  plus.appendChild(b);
-  zone.appendChild(plus);
+    const plus = creer("div", "ajout-tuile");
+    plus.appendChild(bouton("➕ Ajouter une tuile", () => editerTuile(null)));
+    zone.appendChild(plus);
   }
   afficherRecherche();
 }
@@ -354,13 +357,62 @@ function adresseWeb(lien) {
   return /^https?:\/\//i.test(a) ? a : null;
 }
 
+// ---------- réordonner en faisant glisser ----------
+let enGlisse = false;
+function rendreDeplacable(carte, poignee, zone, fin) {
+  poignee.addEventListener("pointerdown", e => {
+    if (observe || enGlisse || e.button !== 0) return;
+    e.preventDefault();
+    enGlisse = true;
+    carte.classList.add("glisse");
+    let y = e.clientY;
+    // on déplace les VOISINES autour de la carte tenue : elle ne quitte jamais la page
+    const placer = () => {
+      let p;
+      while ((p = carte.previousElementSibling) && y < p.getBoundingClientRect().top + p.offsetHeight / 2) zone.insertBefore(p, carte.nextSibling);
+      let n;
+      while ((n = carte.nextElementSibling) && y > n.getBoundingClientRect().top + n.offsetHeight / 2) zone.insertBefore(n, carte);
+    };
+    // défile tout seul près du haut ou du bas de l'écran
+    const defile = setInterval(() => {
+      const pas = y < 70 ? -12 : y > window.innerHeight - 70 ? 12 : 0;
+      if (pas) { window.scrollBy(0, pas); placer(); }
+    }, 30);
+    const bouger = ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; placer(); } };
+    const lacher = ev => {
+      if (ev.pointerId !== undefined && ev.pointerId !== e.pointerId) return;
+      clearInterval(defile);
+      window.removeEventListener("pointermove", bouger);
+      for (const t of ["pointerup", "pointercancel", "hashchange"]) window.removeEventListener(t, lacher);
+      carte.classList.remove("glisse");
+      enGlisse = false;
+      fin([...zone.querySelectorAll(".carte")].map(c => c.dataset.id));
+    };
+    window.addEventListener("pointermove", bouger);
+    for (const t of ["pointerup", "pointercancel", "hashchange"]) window.addEventListener(t, lacher);
+  });
+}
+
 function afficherListe(sid, type) {
+  if (enGlisse && type === "questions") return;   // ne pas redessiner pendant qu'on fait glisser
   const zone = el("liste-" + type);
   zone.textContent = "";
   const liste = vue().sujets[sid][type] || [];
   for (const x of liste) {
     const remarque = x.genre === "remarque";
     const c = creer("div", remarque ? "carte remarque" : "carte");
+    c.dataset.id = x.id;
+    if (type === "questions" && !observe && liste.length > 1) {
+      const poignee = creer("span", "poignee", "≡");
+      poignee.title = "Faire glisser pour réordonner";
+      c.appendChild(poignee);
+      rendreDeplacable(c, poignee, zone, ordre => {
+        if (!donnees.sujets[sid]) return;
+        // un élément arrivé entre-temps (autre appareil) reste à la fin
+        const rang = y => { const i = ordre.indexOf(y.id); return i < 0 ? ordre.length : i; };
+        modifierListe(sid, type, l => l.sort((p, q) => rang(p) - rang(q)));
+      });
+    }
     if (remarque) c.appendChild(creer("div", "genre", "💬 Remarque"));
     c.appendChild(creer("div", "titre", type === "questions" ? x.q : (x.titre || x.lien)));
     if (type === "sources" && x.lien) {
