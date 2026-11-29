@@ -20,6 +20,6 @@ window.FIREBASE_CONFIG = {
 
 // E-mail à chaque demande d'accès (Web3Forms) : colle la clé utilisée dans l'appli généalogie
 // (dans son fichier synchro.js, ligne WEB3FORMS_CLE). Vide = pas d'e-mail.
-window.WEB3FORMS_CLE = "";
+window.WEB3FORMS_CLE = "0adff0fe-72e0-46ce-a664-cea8a9c67911";
 
 window.ADRESSE_APPLI = "https://jean2nnn.github.io/Politique/";
