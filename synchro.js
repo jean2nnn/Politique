@@ -6,7 +6,7 @@
   if (!window.FIREBASE_CONFIG) return;   // mode essai
 
   const BASE_SDK = "https://www.gstatic.com/firebasejs/10.14.1/";
-  const S = { Au: null, F: null, auth: null, db: null, user: null, ecoutes: [], admin: false, demandes: [], acces: [], membres: [], observation: [], profil: false };
+  const S = { Au: null, F: null, auth: null, db: null, user: null, ecoutes: [], admin: false, demandes: [], acces: [], membres: [], observation: [], profil: false, texteEmploi: "", emploiVu: false };
 
   const emailMin = () => S.user.email.toLowerCase();
   const statut = t => { el("statut").textContent = t; };
@@ -31,6 +31,9 @@
     quitterObservation();
     S.membres = [];
     S.profil = false;
+    S.texteEmploi = "";
+    S.emploiVu = false;
+    fermerModeEmploi();
     for (const u of S.ecoutes) u();
     S.ecoutes = [];
     S.admin = false;
@@ -63,7 +66,7 @@
         snap.forEach(x => { d[x.id] = x.data(); });
         donnees[type] = d;
         afficher();
-        if (!snap.metadata.fromCache) publierProfil();
+        if (!snap.metadata.fromCache) { publierProfil(); accueillir(); }
         statut(snap.metadata.fromCache ? "📴 Hors ligne ou connexion en cours…" :
           snap.metadata.hasPendingWrites ? "⏳ Envoi en cours…" : "✅ Synchronisé (" + S.user.email + ")");
       }, err => {
@@ -74,7 +77,41 @@
     }
     ecouterDemandes();
     ecouterMembres();
+    ecouterEmploi();
   }
+
+  // ---------- mode d'emploi : texte commun (seul le propriétaire l'écrit) ----------
+  const docEmploi = () => S.F.doc(S.db, "config", "emploi");
+  const docLu = () => S.F.doc(S.db, "users", S.user.uid, "reglages", "emploi");
+
+  function ecouterEmploi() {
+    S.ecoutes.push(S.F.onSnapshot(docEmploi(), snap => {
+      S.texteEmploi = snap.exists() ? snap.data().texte : "";
+    }, e => console.warn(e)));
+  }
+
+  // à la première connexion du compte (quel que soit l'appareil)
+  async function accueillir() {
+    if (S.emploiVu) return;
+    S.emploiVu = true;
+    try {
+      if ((await S.F.getDoc(docLu())).exists()) return;
+      const t = await S.F.getDoc(docEmploi()).catch(() => null);
+      if (t && t.exists()) S.texteEmploi = t.data().texte;
+      if (S.user) montrerModeEmploi();
+    } catch (e) { console.warn(e); S.emploiVu = false; }
+  }
+
+  emploi = {
+    texte: () => S.texteEmploi || MODE_EMPLOI_DEFAUT,
+    admin: () => S.admin,
+    marquerLu() { if (S.user) S.F.setDoc(docLu(), { lu: true }).catch(erreurEcriture); },
+    async enregistrer(texte) {
+      if (!navigator.onLine) throw new Error("hors ligne");
+      await S.F.setDoc(docEmploi(), { texte: texte });
+      S.texteEmploi = texte;
+    }
+  };
 
   // ---------- prénom visible par les autres ----------
   async function publierProfil() {
@@ -182,7 +219,8 @@
   // ---------- côté propriétaire : seul lui a le droit de lire les demandes ----------
   function ecouterDemandes() {
     const F = S.F;
-    S.ecoutes.push(F.onSnapshot(F.collection(S.db, "demandes"), snap => {
+    S.ecoutes.push(F.onSnapshot(F.collection(S.db, "demandes"), { includeMetadataChanges: true }, snap => {
+      if (snap.metadata.fromCache && !S.admin) return;   // attendre la confirmation du serveur
       S.demandes = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
       const n = S.demandes.length;
       el("btn-demandes").textContent = "👥 Gestion des utilisateurs" + (n ? " (" + n + " en attente)" : "");

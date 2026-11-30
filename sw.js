@@ -1,7 +1,7 @@
 // Service worker : permet d'ouvrir l'appli hors ligne.
 const PREFIXE = "politique-";
-const CACHE = PREFIXE + "v4";
-const FICHIERS = ["./", "index.html", "config.js", "app.js", "qr.js", "partage.js", "synchro.js", "manifest.json", "icone-192.png", "icone-512.png", "apple-touch-icon.png"];
+const CACHE = PREFIXE + "v5";
+const FICHIERS = ["./", "index.html", "config.js", "app.js", "qr.js", "partage.js", "mode-emploi.js", "synchro.js", "manifest.json", "icone-192.png", "icone-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)
