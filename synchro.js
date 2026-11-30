@@ -35,6 +35,7 @@
     S.ecoutes = [];
     S.admin = false;
     el("btn-demandes").hidden = true;
+    el("pastille").hidden = true;
     vider();
   }
 
@@ -184,7 +185,9 @@
     S.ecoutes.push(F.onSnapshot(F.collection(S.db, "demandes"), snap => {
       S.demandes = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
       const n = S.demandes.length;
-      el("btn-demandes").textContent = "🔔 Demandes d'accès" + (n ? " (" + n + ")" : "");
+      el("btn-demandes").textContent = "👥 Gestion des utilisateurs" + (n ? " (" + n + " en attente)" : "");
+      el("pastille").textContent = n;       // demandes en attente, visibles sans ouvrir le volet
+      el("pastille").hidden = !n;
       el("btn-demandes").hidden = false;
       if (!S.admin) {
         S.admin = true;
@@ -196,7 +199,7 @@
   }
 
   function ouvrirDemandes() {
-    const f = ouvrirFenetre("Accès à l'appli");
+    const f = ouvrirFenetre("Gestion des utilisateurs");
     const ligne = (p, boutons) => {
       const d = creer("div", "ligne-admin");
       d.appendChild(creer("div", "", (p.nom || "") + " — " + p.id));

@@ -24,8 +24,6 @@
     input, textarea { width: 100%; padding: 11px 12px; margin: 6px 0; border: 1px solid #c5c8dc; border-radius: 12px; background: white; }
     .info { text-align: center; color: #555; font-size: 0.92em; margin: 8px 0; }
     #statut { cursor: pointer; }
-    .barre { text-align: center; }
-    .barre button { margin: 3px; font-size: 0.85em; padding: 6px 12px; }
     .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 12px; }
     .tuile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 120px; padding: 10px; background: white; color: #222; border: 2px solid var(--bleu-moyen); border-radius: 20px; box-shadow: 0 3px 8px rgba(0,0,0,0.1); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow-wrap: anywhere; }
     .tuile:active { transform: scale(0.96); }
@@ -50,12 +48,19 @@
     .fenetre .boutons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     .emojis { display: flex; flex-wrap: wrap; gap: 4px; }
     .emojis button { background: var(--bleu-clair); padding: 6px 8px; border-radius: 10px; font-size: 1.3em; }
-    .coin { text-align: right; }
+    .coin { display: flex; justify-content: space-between; align-items: center; }
+    #btn-menu { position: relative; font-size: 1.2em !important; }
+    #pastille { position: absolute; top: -4px; right: -6px; min-width: 18px; padding: 1px 4px; border-radius: 9px; background: var(--rouge); color: white; font-size: 0.6em; line-height: 16px; }
+    #fond-volet { position: fixed; inset: 0; z-index: 60; background: rgba(20,20,50,0.4); }
+    #volet { position: fixed; top: 0; bottom: 0; left: 0; z-index: 61; display: flex; flex-direction: column; gap: 10px; width: min(290px, 85vw); overflow: auto; padding: calc(14px + env(safe-area-inset-top)) 14px 14px; background: white; box-shadow: 4px 0 18px rgba(0,0,0,0.25); }
+    #volet button { text-align: left; }
+    #volet hr { width: 100%; border: none; border-top: 1px solid #ddd; }
+    #qr { display: block; width: 100%; max-width: 300px; margin: 8px auto; image-rendering: pixelated; }
     .coin button { font-size: 0.85em; padding: 6px 12px; background: var(--bleu-clair); color: var(--bleu); }
     .coin + h1 { margin-top: 6px; }
     #bandeau-observation { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0; padding: 8px 12px; background: #ffe082; border-radius: 14px; }
     #bandeau-observation button { font-size: 0.85em; padding: 6px 12px; }
-    body.observation .aide, body.observation #barre-outils, body.observation #btn-autres, body.observation .ajouts, body.observation #ajout-source, body.observation .carte .actions, body.observation #etat-resume { display: none !important; }
+    body.observation .aide, body.observation #btn-menu, body.observation #btn-autres, body.observation .ajouts, body.observation #ajout-source, body.observation .carte .actions, body.observation #etat-resume { display: none !important; }
     body.observation #texte-resume { background: #eee; }
     .carte.remarque { background: #fff3cd; border-left: 6px solid #f9a825; }
     .carte .genre { font-size: 0.8em; color: #8d6e00; }
@@ -96,20 +101,28 @@
   </div>
 
   <main id="page-accueil">
-    <div class="coin"><button id="btn-autres">👀 Les autres</button></div>
-    <h1 id="titre-accueil">🗳️ Mes notes politiques</h1>
-    <div class="barre" id="barre-outils">
-      <button id="btn-demandes" hidden>🔔 Demandes d'accès</button>
-      <button id="btn-exporter" class="secondaire">Exporter</button>
-      <button id="btn-importer" class="secondaire">Importer</button>
-      <button id="btn-deconnexion" class="secondaire" hidden>Se déconnecter</button>
-      <input type="file" id="fichier" accept=".json" hidden>
+    <div class="coin">
+      <button id="btn-menu" aria-label="Ouvrir le menu">☰<span id="pastille" hidden></span></button>
+      <button id="btn-autres">👀 Les autres</button>
     </div>
+    <h1 id="titre-accueil">🗳️ Mes notes politiques</h1>
     <input id="recherche" type="search" placeholder="🔍 Chercher un titre (tuile ou sous-tuile)" autocomplete="off">
     <p class="info aide">Appui long sur une tuile pour la modifier ou la supprimer.</p>
     <div id="resultats" hidden></div>
     <div id="familles"></div>
   </main>
+
+  <div id="fond-volet" hidden></div>
+  <nav id="volet" hidden>
+    <button id="fermer-volet" class="secondaire">✕ Fermer</button>
+    <button id="btn-qr">📱 QR code d'invitation</button>
+    <button id="btn-demandes" hidden>👥 Gestion des utilisateurs</button>
+    <hr>
+    <button id="btn-exporter" class="secondaire">⬇️ Exporter mes notes</button>
+    <button id="btn-importer" class="secondaire">⬆️ Importer des notes</button>
+    <button id="btn-deconnexion" class="secondaire" hidden>Se déconnecter</button>
+    <input type="file" id="fichier" accept=".json" hidden>
+  </nav>
 
   <main id="page-tuile" hidden>
     <button id="retour-accueil" class="secondaire">← Accueil</button>
@@ -180,6 +193,8 @@
 
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="qr.js"></script>
+  <script src="partage.js"></script>
   <script src="synchro.js"></script>
 </body>
 </html>
