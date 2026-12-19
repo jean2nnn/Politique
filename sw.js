@@ -1,11 +1,12 @@
-// Service worker : permet d'ouvrir l'appli hors ligne.
+// Service worker : ouvre l'appli instantanément depuis le cache, puis la met à jour en arrière-plan.
+// Après une mise à jour sur GitHub, la nouvelle version s'affiche à l'ouverture SUIVANTE.
 const PREFIXE = "politique-";
-const CACHE = PREFIXE + "v5";
-const FICHIERS = ["./", "index.html", "config.js", "app.js", "qr.js", "partage.js", "mode-emploi.js", "synchro.js", "manifest.json", "icone-192.png", "icone-512.png", "apple-touch-icon.png"];
+const CACHE = PREFIXE + "v6";
+const FICHIERS = ["./", "index.html", "config.js", "riche.js", "app.js", "qr.js", "partage.js", "mode-emploi.js", "synchro.js", "manifest.json", "icone-192.png", "icone-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)
-    .then(c => Promise.all(FICHIERS.map(f => c.add(f).catch(() => {}))))
+    .then(c => Promise.all(FICHIERS.map(f => c.add(new Request(f, { cache: "reload" })).catch(() => {}))))
     .then(() => self.skipWaiting()));
 });
 
@@ -23,12 +24,14 @@ self.addEventListener("fetch", e => {
   const moteur = url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/");
   if (url.origin !== self.location.origin && !moteur) return;
 
-  const reseau = () => fetch(req, moteur ? undefined : { cache: "no-cache" }).then(res => {
-    if (res.ok) { const copie = res.clone(); caches.open(CACHE).then(c => c.put(req, copie)); }
-    return res;
-  });
-  // moteur Firebase : cache d'abord ; fichiers de l'appli : réseau d'abord
-  e.respondWith(moteur
-    ? caches.match(req).then(r => r || reseau())
-    : reseau().catch(() => caches.match(req, { ignoreSearch: true })));
+  e.respondWith(caches.open(CACHE).then(async cache => {
+    const enCache = await cache.match(req, { ignoreSearch: true });
+    if (enCache && moteur) return enCache;          // le moteur Firebase est versionné : inutile de le revérifier
+    const maj = fetch(req, moteur ? undefined : { cache: "no-cache" }).then(res => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    }).catch(() => null);
+    if (enCache) { e.waitUntil(maj); return enCache; }
+    return (await maj) || Response.error();
+  }));
 });

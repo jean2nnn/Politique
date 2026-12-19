@@ -37,8 +37,8 @@ function changerObservation(nouveau) {
   el("bandeau-observation").hidden = !nouveau;
   el("texte-observation").textContent = nouveau ? "👀 Notes de " + nouveau.prenom + " (lecture seule)" : "";
   el("titre-accueil").textContent = nouveau ? "🗳️ Notes de " + nouveau.prenom : "🗳️ Mes notes politiques";
-  el("texte-resume").readOnly = !!nouveau;
-  el("texte-resume").placeholder = nouveau ? "Pas de résumé." : "Ta synthèse sur ce sujet…";
+  editeurResume.lectureSeule(!!nouveau);
+  editeurResume.zone.dataset.placeholder = nouveau ? "Pas de résumé." : "Ta synthèse sur ce sujet…";
   history.replaceState(null, "", location.pathname + location.search);
   route = "";
   afficher();
@@ -82,6 +82,12 @@ function formulaire(titre, champs, valider) {
   const saisies = {};
   for (const c of champs) {
     f.appendChild(creer("label", "", c.libelle));
+    if (c.riche) {
+      const ed = creerEditeur({ valeur: c.valeur, hauteurMin: 110 });
+      f.appendChild(ed.racine);
+      saisies[c.cle] = { get value() { return ed.lire(); } };
+      continue;
+    }
     const i = creer(c.long ? "textarea" : "input");
     i.value = c.valeur || "";
     saisies[c.cle] = i;
@@ -306,7 +312,7 @@ function enregistrerResume() {
 // questions et sources fonctionnent de la même façon : une liste d'éléments dans le sujet
 const REMARQUE = {
   nom: "remarque",
-  champs: x => [{ cle: "q", libelle: "Remarque", valeur: x.q, long: true }],
+  champs: x => [{ cle: "q", libelle: "Remarque", valeur: x.q, riche: true }],
   obligatoire: v => v.q
 };
 const modele = (type, element) => element && element.genre === "remarque" ? REMARQUE : LISTES[type];
@@ -315,8 +321,8 @@ const LISTES = {
   questions: {
     nom: "question",
     champs: q => [
-      { cle: "q", libelle: "Question", valeur: q.q, long: true },
-      { cle: "r", libelle: "Réponse ou éléments de réponse (facultatif)", valeur: q.r, long: true }
+      { cle: "q", libelle: "Question", valeur: q.q, riche: true },
+      { cle: "r", libelle: "Réponse ou éléments de réponse (facultatif)", valeur: q.r, riche: true }
     ],
     obligatoire: v => v.q
   },
@@ -325,7 +331,7 @@ const LISTES = {
     champs: s => [
       { cle: "titre", libelle: "Titre", valeur: s.titre },
       { cle: "lien", libelle: "Lien (facultatif)", valeur: s.lien },
-      { cle: "note", libelle: "Ce qu'il faut en retenir (facultatif)", valeur: s.note, long: true }
+      { cle: "note", libelle: "Ce qu'il faut en retenir (facultatif)", valeur: s.note, riche: true }
     ],
     obligatoire: v => v.titre || v.lien
   }
@@ -414,7 +420,9 @@ function afficherListe(sid, type) {
       });
     }
     if (remarque) c.appendChild(creer("div", "genre", "💬 Remarque"));
-    c.appendChild(creer("div", "titre", type === "questions" ? x.q : (x.titre || x.lien)));
+    const titreDiv = creer("div", "titre");
+    if (type === "questions") afficherRiche(titreDiv, x.q); else titreDiv.textContent = x.titre || x.lien;
+    c.appendChild(titreDiv);
     if (type === "sources" && x.lien) {
       const url = adresseWeb(x.lien);
       const a = creer(url ? "a" : "span", "", x.lien);
@@ -422,7 +430,7 @@ function afficherListe(sid, type) {
       c.appendChild(a);
     }
     const texte = type === "questions" ? x.r : x.note;
-    if (texte) c.appendChild(creer("div", "texte", texte));
+    if (texte) { const d = creer("div", "texte"); afficherRiche(d, texte); c.appendChild(d); }
     const z = creer("div", "actions");
     z.appendChild(bouton("Modifier", () => editerElement(sid, type, x)));
     z.appendChild(bouton("Supprimer", () => confirmer("Supprimer cette " + modele(type, x).nom + " ?", "Supprimer",
@@ -436,9 +444,9 @@ function afficherListe(sid, type) {
 function afficherSujet(id, onglet) {
   const s = vue().sujets[id];
   el("titre-sujet").textContent = (s.emoji || "📌") + " " + s.titre;
-  const zone = el("texte-resume");
-  if (sujetOuvert !== id) { sujetOuvert = id; zone.value = s.resume || ""; el("etat-resume").textContent = ""; }
-  else if (!brouillon && zone.value !== (s.resume || "")) zone.value = s.resume || "";
+  const zone = editeurResume.zone;
+  if (sujetOuvert !== id) { sujetOuvert = id; editeurResume.ecrire(s.resume || ""); el("etat-resume").textContent = ""; }
+  else if (!brouillon && document.activeElement !== zone) editeurResume.ecrire(s.resume || "");
   for (const b of document.querySelectorAll(".onglets button")) b.classList.toggle("actif", b.dataset.onglet === onglet);
   for (const v of ["resume", "questions", "sources"]) el("volet-" + v).hidden = v !== onglet;
   afficherListe(id, "questions");
@@ -497,6 +505,8 @@ function importer(fichier) {
 }
 
 // ---------- branchements ----------
+const editeurResume = creerEditeur({ id: "texte-resume", placeholder: "Ta synthèse sur ce sujet…" });
+el("resume-riche").appendChild(editeurResume.racine);
 el("retour-accueil").onclick = () => aller("");
 el("retour-tuile").onclick = () => { const s = vue().sujets[sujetOuvert]; aller(s ? "#/t/" + s.tuile : ""); };
 for (const b of document.querySelectorAll(".onglets button")) {
@@ -505,7 +515,7 @@ for (const b of document.querySelectorAll(".onglets button")) {
 }
 el("texte-resume").addEventListener("input", e => {
   if (observe) return;
-  brouillon = { id: sujetOuvert, texte: e.target.value };
+  brouillon = { id: sujetOuvert, texte: editeurResume.lire() };
   el("etat-resume").textContent = "…";
   clearTimeout(minuteurResume);
   minuteurResume = setTimeout(enregistrerResume, 700);

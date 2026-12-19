@@ -14,7 +14,7 @@
 
   function ecran(mode) {
     el("ecran").hidden = !mode;
-    for (const b of ["connexion", "verif", "acces"]) el("bloc-" + b).hidden = b !== mode;
+    for (const b of ["chargement", "connexion", "verif", "acces"]) el("bloc-" + b).hidden = b !== mode;
     if (S.user) for (const x of document.querySelectorAll(".mon-email")) x.textContent = S.user.email;
     message("");
   }
@@ -67,7 +67,7 @@
         donnees[type] = d;
         afficher();
         if (!snap.metadata.fromCache) { publierProfil(); accueillir(); }
-        statut(snap.metadata.fromCache ? "📴 Hors ligne ou connexion en cours…" :
+        statut(snap.metadata.fromCache ? (navigator.onLine ? "⏳ Synchronisation…" : "📴 Hors ligne") :
           snap.metadata.hasPendingWrites ? "⏳ Envoi en cours…" : "✅ Synchronisé (" + S.user.email + ")");
       }, err => {
         console.error(err);
@@ -324,8 +324,7 @@
   }
 
   async function init() {
-    ecran("connexion");
-    message("Chargement…", true);
+    ecran("chargement");
     try {
       const [A, Au, F] = await Promise.all(["app", "auth", "firestore"].map(n => import(BASE_SDK + "firebase-" + n + ".js")));
       const app = A.initializeApp(window.FIREBASE_CONFIG);
