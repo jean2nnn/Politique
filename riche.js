@@ -124,29 +124,28 @@ function creerEditeur(opt = {}) {
     return b;
   };
 
+  // listes déroulantes faites de boutons : un <select> natif ferait perdre la sélection sur téléphone
+  const panneaux = [];
+  const basculer = p => { for (const q of panneaux) q.hidden = q === p ? !q.hidden : true; };
   const menu = (libelle, valeurs, appliquerValeur) => {
-    const m = creer("select");
-    m.setAttribute("aria-label", libelle);
-    m.appendChild(new Option(libelle, ""));
+    const liste = creer("div", "liste");
+    liste.hidden = true;
+    panneaux.push(liste);
     for (const v of valeurs) {
-      const o = new Option(v.texte, v.valeur);
-      if (v.police) o.style.fontFamily = v.police;
-      m.appendChild(o);
+      const o = bouton(v.texte, v.texte, () => { liste.hidden = true; appliquerValeur(v.valeur); }, v.police ? { fontFamily: v.police } : null);
+      liste.appendChild(o);
     }
-    m.onchange = () => {
-      const v = m.value;
-      m.selectedIndex = 0;
-      if (v) appliquerValeur(v);
-    };
-    return m;
+    return { declencheur: bouton(libelle + " ▾", libelle, () => basculer(liste)), liste };
   };
 
-  barre.appendChild(menu("Police", POLICES.map(p => ({ texte: p, valeur: p, police: p })), p => appliquer(() => exec("fontName", p))));
-  barre.appendChild(menu("Taille", TAILLES.map(t => ({ texte: String(t), valeur: String(t) })), t => {
+  const mPolice = menu("Police", POLICES.map(p => ({ texte: p, valeur: p, police: p })), p => appliquer(() => exec("fontName", p)));
+  const mTaille = menu("Taille", TAILLES.map(t => ({ texte: String(t), valeur: String(t) })), t => {
     const replie = !sel || sel.collapsed;
     appliquer(() => { exec("fontSize", "7"); tailleEnCours = +t; convertirTailles(); });
     if (!replie) tailleEnCours = null;   // sinon : valable pour le texte tapé ensuite
-  }));
+  });
+  barre.appendChild(mPolice.declencheur);
+  barre.appendChild(mTaille.declencheur);
   barre.appendChild(bouton("G", "Gras", () => appliquer(() => exec("bold")), { fontWeight: "bold" }));
   barre.appendChild(bouton("I", "Italique", () => appliquer(() => exec("italic")), { fontStyle: "italic" }));
   barre.appendChild(bouton("S", "Souligné", () => appliquer(() => exec("underline")), { textDecoration: "underline" }));
@@ -154,9 +153,11 @@ function creerEditeur(opt = {}) {
   const palette = creer("div", "palette");
   palette.hidden = true;
   let modePalette = null;
+  panneaux.push(palette);
   const choisir = mode => {
-    palette.hidden = !palette.hidden && modePalette === mode;
+    const ouvrir = palette.hidden || modePalette !== mode;
     modePalette = mode;
+    for (const q of panneaux) q.hidden = q !== palette || !ouvrir;
   };
   barre.appendChild(bouton("A", "Couleur du texte", () => choisir("texte"), { color: "#c00000", fontWeight: "bold", borderBottom: "3px solid #c00000" }));
   barre.appendChild(bouton("🖍", "Surligner", () => choisir("fond")));
@@ -171,6 +172,8 @@ function creerEditeur(opt = {}) {
   const auto = bouton("Aucune", "Couleur par défaut", () => poser(modePalette === "fond" ? "transparent" : COULEUR_DEFAUT));
   auto.className = "auto";
   palette.appendChild(auto);
+  barre.appendChild(mPolice.liste);
+  barre.appendChild(mTaille.liste);
   barre.appendChild(palette);
 
   const majVide = () => zone.classList.toggle("vide", !zone.textContent);
@@ -195,7 +198,7 @@ function creerEditeur(opt = {}) {
     lectureSeule(oui) {
       zone.contentEditable = oui ? "false" : "true";
       barre.hidden = oui;
-      palette.hidden = true;
+      for (const q of panneaux) q.hidden = true;
     }
   };
 }
