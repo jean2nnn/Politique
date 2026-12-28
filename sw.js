@@ -1,7 +1,7 @@
 // Service worker : ouvre l'appli instantanément depuis le cache, puis la met à jour en arrière-plan.
 // Après une mise à jour sur GitHub, la nouvelle version s'affiche à l'ouverture SUIVANTE.
 const PREFIXE = "politique-";
-const CACHE = PREFIXE + "v7";
+const CACHE = PREFIXE + "v8";
 const FICHIERS = ["./", "index.html", "config.js", "riche.js", "app.js", "qr.js", "partage.js", "mode-emploi.js", "synchro.js", "manifest.json", "icone-192.png", "icone-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

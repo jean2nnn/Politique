@@ -84,11 +84,11 @@ function creerEditeur(opt = {}) {
   if (opt.hauteurMin) zone.style.minHeight = opt.hauteurMin + "px";
 
   // les menus et boutons prennent le focus : on mémorise la sélection pour la rétablir
-  let sel = null, tailleEnCours = null;
+  let sel = null, tailleEnCours = null, majEtat = () => {};
   const suivre = () => {
     if (!zone.isConnected) { document.removeEventListener("selectionchange", suivre); return; }
     const s = getSelection();
-    if (s.rangeCount && zone.contains(s.anchorNode)) sel = s.getRangeAt(0).cloneRange();
+    if (s.rangeCount && zone.contains(s.anchorNode)) { sel = s.getRangeAt(0).cloneRange(); majEtat(); }
   };
   document.addEventListener("selectionchange", suivre);
 
@@ -111,6 +111,7 @@ function creerEditeur(opt = {}) {
     const s = getSelection();
     if (s.rangeCount && zone.contains(s.anchorNode)) sel = s.getRangeAt(0).cloneRange();
     zone.dispatchEvent(new Event("input", { bubbles: true }));
+    majEtat();
   };
 
   const bouton = (texte, titre, action, style) => {
@@ -131,11 +132,19 @@ function creerEditeur(opt = {}) {
     const liste = creer("div", "liste");
     liste.hidden = true;
     panneaux.push(liste);
+    const items = new Map();
     for (const v of valeurs) {
       const o = bouton(v.texte, v.texte, () => { liste.hidden = true; appliquerValeur(v.valeur); }, v.police ? { fontFamily: v.police } : null);
+      items.set(v.valeur, o);
       liste.appendChild(o);
     }
-    return { declencheur: bouton(libelle + " ▾", libelle, () => basculer(liste)), liste };
+    const declencheur = bouton(libelle + " ▾", libelle, () => basculer(liste));
+    // affiche la valeur en cours sur le bouton et grise son choix dans la liste
+    const marquer = valeur => {
+      declencheur.textContent = (valeur || libelle) + " ▾";
+      for (const [k, b] of items) b.classList.toggle("actif", k === valeur);
+    };
+    return { declencheur, liste, marquer };
   };
 
   const mPolice = menu("Police", POLICES.map(p => ({ texte: p, valeur: p, police: p })), p => appliquer(() => exec("fontName", p)));
@@ -144,6 +153,40 @@ function creerEditeur(opt = {}) {
     appliquer(() => { exec("fontSize", "7"); tailleEnCours = +t; convertirTailles(); });
     if (!replie) tailleEnCours = null;   // sinon : valable pour le texte tapé ensuite
   });
+  // taille et police du texte sélectionné (vide si la sélection mélange plusieurs valeurs)
+  const proprietes = () => {
+    const noeuds = [];
+    if (!sel) return {};
+    if (sel.collapsed) noeuds.push(sel.startContainer);
+    else {
+      const racineSel = sel.commonAncestorContainer.nodeType === 3 ? sel.commonAncestorContainer.parentNode : sel.commonAncestorContainer;
+      const marche = document.createTreeWalker(racineSel, NodeFilter.SHOW_TEXT);
+      for (let n = marche.nextNode(); n; n = marche.nextNode()) {
+        const debut = n === sel.startContainer ? sel.startOffset : 0;
+        const fin = n === sel.endContainer ? sel.endOffset : n.length;
+        if (fin > debut && sel.intersectsNode(n)) noeuds.push(n);
+      }
+      if (!noeuds.length) noeuds.push(sel.startContainer);
+    }
+    const tailles = new Set(), polices = new Set();
+    for (const n of noeuds) {
+      const e = n.nodeType === 1 ? n : n.parentElement;
+      if (!e || !zone.contains(e)) continue;
+      const st = getComputedStyle(e);
+      tailles.add(Math.round(parseFloat(st.fontSize)));
+      const premiere = st.fontFamily.split(",")[0].replace(/["']/g, "").trim().toLowerCase();
+      polices.add(POLICES.find(p => p.toLowerCase() === premiere) || "");
+    }
+    const unique = ens => ens.size === 1 ? [...ens][0] : null;
+    let taille = unique(tailles);
+    if (tailleEnCours && sel.collapsed) taille = tailleEnCours;
+    return { taille: taille ? String(taille) : null, police: unique(polices) || null };
+  };
+  majEtat = () => {
+    const p = proprietes();
+    mTaille.marquer(p.taille);
+    mPolice.marquer(p.police);
+  };
   barre.appendChild(mPolice.declencheur);
   barre.appendChild(mTaille.declencheur);
   barre.appendChild(bouton("G", "Gras", () => appliquer(() => exec("bold")), { fontWeight: "bold" }));
@@ -190,7 +233,7 @@ function creerEditeur(opt = {}) {
   racine.appendChild(barre);
   racine.appendChild(zone);
 
-  const ecrire = stocke => { zone.replaceChildren(versFragment(stocke)); majVide(); };
+  const ecrire = stocke => { zone.replaceChildren(versFragment(stocke)); majVide(); sel = null; majEtat(); };
   ecrire(opt.valeur || "");
   return {
     racine, zone, ecrire,
